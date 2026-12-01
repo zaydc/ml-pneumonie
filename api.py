@@ -8,7 +8,30 @@ from fastapi import FastAPI, UploadFile
 from PIL import Image
 from torchvision import transforms
 from datetime import datetime
+from typing import Literal
 from architecture import creer_modele
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+
+class Prediction(BaseModel):
+    probabilite_pneumonie : float
+    decision: Literal["pneumonie", "normale"]
+    seuil : float 
+
+
+# Ajout du middleware CORS
+app = FastAPI(
+    title="API de détection de pneumonie",
+    description="Prédit la probabilité de pneumonie sur une radiographie thoracique (projet d'apprentissage, pas un outil médical).",
+    version="1.0",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5174", "http://localhost:5173", "http://localhost:3000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Chemin du modèle, modifiable avec la variable d'environnement CHEMIN_MODELE
 chemin_modele = os.environ.get("CHEMIN_MODELE", "modele_cnn.pt")
@@ -42,13 +65,6 @@ pretraitement = transforms.Compose([
     transforms.ToTensor(),
 ])
 
-app = FastAPI(
-    title="API de détection de pneumonie",
-    description="Prédit la probabilité de pneumonie sur une radiographie thoracique (projet d'apprentissage, pas un outil médical).",
-    version="1.0",
-)
-
-
 
 # Permet de vérifier que l'API tourne
 @app.get("/sante")
@@ -56,7 +72,7 @@ def sante():
     return {"statut": "ok"}
 
 
-@app.post("/predire", summary="Prédire le diagnostic d'une radiographie")
+@app.post("/predire", summary="Prédire le diagnostic d'une radiographie", response_model=Prediction)
 async def predire(fichier: UploadFile):
     contenu = await fichier.read()
     image = Image.open(io.BytesIO(contenu))
